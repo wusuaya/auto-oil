@@ -1,0 +1,142 @@
+#recordsSheet[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(82vh, 650px);
+  height: min(82dvh, 650px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+#recordsSheet .rec-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+#recordsSheet .rec-heading {
+  padding: 4px 6px 0 16px;
+}
+#recordsSheet h2 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 0;
+}
+#recordsSheet button { margin: 0; padding: 0; background: transparent; border: 0; }
+#recordsSheet .rec-close {
+  width: 44px;
+  height: 44px;
+  font-size: 25px;
+  font-weight: 400;
+  color: var(--muted);
+}
+#recordsSheet .rec-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+#recordsSheet .rec-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 4px;
+  padding: 8px 14px 12px;
+}
+#recordsSheet .rec-summary strong {
+  display: block;
+  font-size: clamp(12px, 3.7vw, 16px);
+  letter-spacing: -.3px;
+  overflow-wrap: anywhere;
+}
+#recordsSheet .rec-summary .rec-small { font-size: 12px; }
+#recordsSheet .rec-tabs {
+  display: flex;
+  flex: none;
+  background: var(--subtle);
+}
+#recordsSheet .rec-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#recordsSheet .rec-tab[aria-selected="true"] {
+  color: var(--red);
+  font-weight: 650;
+}
+#recordsSheet .rec-tab[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+}
+#recordsSheet .rec-count {
+  margin-left: 3px;
+  font-size: 11px;
+  color: var(--red);
+  font-weight: 650;
+}
+#recordsSheet .rec-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px max(20px, env(safe-area-inset-bottom));
+}
+#recordsSheet .rec-entry {
+  display: grid;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+#recordsSheet .rec-entry:last-child { border-bottom: 0; }
+#recordsSheet .rec-entry + .rec-note { margin-top: 12px; }
+#recordsSheet .rec-status { max-width: 50%; text-align: right; font-size: 12px; color: var(--muted); }
+#recordsSheet .rec-empty { padding: 40px 0; text-align: center; color: var(--muted); }
+#recordsSheet .rec-action {
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 13px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+#recordsSheet button:active { background: var(--subtle); }
+#recordsSheet .rec-empty + .rec-action { display: block; margin: 0 auto; }
+#recordsSheet .rec-panel > .rec-row { margin: 2px 0 10px; }
+#recordsSheet .rec-plot {
+  position: relative;
+  height: clamp(85px, 20vh, 190px);
+  margin: 4px 0 8px;
+  color: #326eda;
+  background-color: var(--subtle);
+}
+#recordsSheet .rec-plot svg, #recordsSheet .rec-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+#recordsSheet .rec-picker { opacity: 0; cursor: crosshair; touch-action: pan-y; }
+#recordsSheet .rec-plot:focus-within { outline: 1px solid currentColor; }
+@media (max-width: 360px) {
+  #recordsSheet .rec-summary { padding-inline: 9px; }
+  #recordsSheet .rec-summary .rec-small { font-size: 11px; }
+  #recordsSheet .rec-panel { padding-inline: 10px; }
+  #recordsSheet .rec-note { font-size: 11px; }
+}
+@media (max-height: 640px) {
+  #recordsSheet[open] { height: 92vh; height: 92dvh; }
+  #recordsSheet .rec-summary { padding-block: 4px 8px; gap: 4px; }
+}

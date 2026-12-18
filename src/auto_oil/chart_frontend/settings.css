@@ -1,0 +1,84 @@
+#settingsSheet [hidden] { display: none !important }
+#settingsSheet .settings-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin-top: -12px;
+  padding: 12px 0;
+  background: white;
+}
+#settingsSheet .sheetbar { margin-bottom: 8px }
+#settingsSheet .current-round {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 2px 12px 10px;
+  border-radius: 10px;
+  background: #f5f7fa;
+  color: #657186;
+  font-size: 13px;
+}
+#settingsSheet [data-restart] {
+  padding: 0 4px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #d62e35;
+  font-weight: 600;
+}
+#settingsSheet [data-range] {
+  grid-column: 1 / -1;
+  color: #202937;
+  font-size: clamp(12px, 3.45vw, 14px);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+#settingsSheet h3 {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#settingsSheet .seg button { padding-inline: 2px; min-width: 0 }
+#settingsSheet p { font-size: 12px; line-height: 1.5; margin: 10px 0 }
+#settingsSheet .date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+#settingsSheet .date-row span { flex: none }
+#settingsSheet input { min-width: 0; max-width: 100% }
+#settingsSheet .date-row input {
+  flex: 1 1 0;
+  margin: 0;
+  padding-inline: 4px;
+  text-align: center;
+}
+#settingsSheet input[type="date"] { flex-grow: 1.24 }
+#settingsSheet input[aria-invalid] { border-color: #eb3d43 }
+#settingsSheet details { border-top: 1px solid #edf0f4 }
+#settingsSheet summary {
+  padding: 13px 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+#settingsSheet .pair label { min-width: 0 }
+#settingsSheet .settings-actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding-top: 8px;
+}
+#settingsSheet .settings-actions button { width: 100% }
+#settingsSheet .error:not(:empty) { margin: 0 0 8px }
+@media (max-width: 359px) {
+  #settingsSheet .current-round { padding-inline: 8px }
+  #settingsSheet .date-row { flex-wrap: wrap }
+  #settingsSheet .date-row span { width: 100% }
+  #settingsSheet .seg button { font-size: 13px }
+}
+@media (max-height: 440px) {
+  #settingsSheet .settings-head, #settingsSheet .settings-actions { position: static }
+}

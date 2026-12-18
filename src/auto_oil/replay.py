@@ -10,12 +10,33 @@ import pandas as pd
 from auto_oil.paper_trading import ContractSpec, PaperAccount
 
 
+# Matches the minute grids in scripts/repair_sc_minute_history.py. The older
+# CSV rows are labelled by opening minute, newer rows by closing minute.
+END_LABEL_CUTOFF = pd.Timestamp("2026-07-20")
+PERIODS = (1, 5, 15, 30, 60, 1440)
+_CHART_AGG = {
+    "dt": "first",
+    "open": "first",
+    "high": "max",
+    "low": "min",
+    "close": "last",
+    "volume": "sum",
+    "contract": "last",
+    "open_interest": "last",
+    "trading_day": "last",
+}
+
+
 def prepare_bars(frame: pd.DataFrame, now: pd.Timestamp | None = None) -> pd.DataFrame:
     data = frame.copy()
     data["dt"] = pd.to_datetime(data["dt"])
     data["trading_day"] = pd.to_datetime(data["trading_day"])
     cutoff = now if now is not None else pd.Timestamp.now(tz="Asia/Shanghai").tz_localize(None)
-    data = data.loc[data.dt.between(pd.Timestamp("2025-01-01"), cutoff)]
+    data = data.loc[data.dt.between(pd.Timestamp("2025-01-01"), cutoff)].copy()
+    # Some historical SC CSV prices differ from a 0.1 tick by 0.00002.
+    # Compare limits and mark positions at the same precision as the quote.
+    prices = ["open", "high", "low", "close"]
+    data[prices] = data[prices].round(1)
     return data.sort_values("dt").drop_duplicates("dt", keep="last").reset_index(drop=True)
 
 
@@ -29,7 +50,33 @@ def random_window(data: pd.DataFrame, days: int, rng: random.Random | None = Non
     return subset.dt.iloc[0], subset.dt.iloc[-1]
 
 
-PERIODS = (1, 5, 15, 30, 60, 1440)
+def _minute_start(timestamps: pd.Series) -> pd.Series:
+    """Normalize stored labels for grouping only, preserving execution times."""
+    return timestamps.where(timestamps < END_LABEL_CUTOFF, timestamps - pd.Timedelta(minutes=1))
+
+
+def random_trading_window(data: pd.DataFrame, days: int, rng: random.Random | None = None):
+    """Sample whole consecutive SC trading days, keeping the prior night's bars.
+
+    Require the 225 daytime minutes of each day in the window. Night sessions
+    may be absent after a holiday. A partial day in the middle cannot be
+    silently skipped because this function returns a *continuous* time range.
+    """
+    groups = data.groupby("trading_day", sort=False).dt.agg(["first", "last"])
+    if days < 1 or days > len(groups):
+        raise ValueError("所选范围内的交易日不足，请缩短随机时段。")
+    ticks = _minute_start(data.dt)
+    minute = ticks.dt.hour * 60 + ticks.dt.minute
+    daytime = (
+        minute.between(540, 614) | minute.between(630, 689) | minute.between(810, 899)
+    ) & ticks.dt.normalize().eq(data.trading_day)
+    complete = daytime.groupby(data.trading_day, sort=False).sum().eq(225)
+    valid = complete.rolling(days).sum().eq(days)
+    candidates = [i for i, ok in enumerate(valid) if ok]
+    if not candidates:
+        raise ValueError("所选范围内完整日盘不足，请扩大时间范围或缩短随机时段。")
+    end = (rng or random.SystemRandom()).choice(candidates)
+    return groups["first"].iat[end - days + 1], groups["last"].iat[end]
 
 
 def candle_groups(source: pd.DataFrame, minutes: int) -> pd.Series:
@@ -41,8 +88,12 @@ def candle_groups(source: pd.DataFrame, minutes: int) -> pd.Series:
     """
     if minutes not in PERIODS:
         raise ValueError("不支持的 K 线周期")
-    bucket = (source.trading_day.dt.normalize() if minutes == 1440
-              else source.dt.dt.floor(f"{minutes}min"))
+    if minutes == 1440:
+        bucket = source.trading_day.dt.normalize()
+    else:
+        # Use opening time for grouping only. In a closing-labelled night
+        # session 00:00 still belongs to the previous 23:55–00:00 candle.
+        bucket = _minute_start(source.dt).dt.floor(f"{minutes}min")
     boundary = bucket.ne(bucket.shift()) | source.contract.ne(source.contract.shift())
     if minutes != 1440:
         boundary |= source.dt.diff().gt(pd.Timedelta(minutes=1))
@@ -54,14 +105,10 @@ def chart_bars(visible: pd.DataFrame, minutes: int) -> pd.DataFrame:
     """Aggregate revealed minutes only; never use future OHLC values."""
     if visible.empty:
         return visible.copy()
-    return (
-        visible.groupby(candle_groups(visible, minutes), sort=False)
-        .agg(dt=("dt", "first"), open=("open", "first"),
-             high=("high", "max"), low=("low", "min"), close=("close", "last"),
-             volume=("volume", "sum"), contract=("contract", "last"),
-             open_interest=("open_interest", "last"))
-        .reset_index(drop=True)
-    )
+    if minutes == 1:
+        return visible[list(_CHART_AGG)].reset_index(drop=True)
+    groups = candle_groups(visible, minutes)
+    return visible.groupby(groups, sort=False).agg(_CHART_AGG).reset_index(drop=True)
 
 
 @dataclass
@@ -78,6 +125,9 @@ class ReplaySession:
         self.bars = self.bars.reset_index(drop=True)
         if self.bars.empty:
             raise ValueError("所选时间段没有行情，请选择其他日期。")
+        self._ends: dict[int, pd.Index] = {}
+        self._context: pd.DataFrame | None = None
+        self._charts: dict[int, tuple[int, int, pd.DataFrame]] = {}
         self.record_equity()
 
     @property
@@ -89,10 +139,11 @@ class ReplaySession:
         return self.cursor == len(self.bars) - 1
 
     def record_equity(self):
-        point = {
-            "时间": self.bar["dt"],
-            "权益": self.account.equity(float(self.bar.close), self.spec),
-        }
+        bar = self.bar
+        self._record_mark(bar["dt"], float(bar.close))
+
+    def _record_mark(self, timestamp, price):
+        point = {"时间": timestamp, "权益": self.account.equity(price, self.spec)}
         if self.equity_curve and self.equity_curve[-1]["时间"] == point["时间"]:
             self.equity_curve[-1] = point
         else:
@@ -190,40 +241,84 @@ class ReplaySession:
                 self.execute(side, quantity, float(bar.close), bar, self.spec, note, offset="close")
         self.record_equity()
 
+    def chart_frame(self, context: pd.DataFrame, minutes: int, limit: int = 6000) -> pd.DataFrame:
+        """Return the most recent revealed candles, with one cache per period.
+
+        Context and replay data are immutable, sorted, unique minute rows.
+        Rebuild from the last candle's original first minute, since a partial
+        candle can span both pre-training history and the live replay cursor.
+        """
+        if minutes not in PERIODS or limit < 1:
+            raise ValueError("K 线周期或显示数量无效。")
+        if self._context is not context:
+            self._charts.clear()
+            self._context = context
+        cached = self._charts.get(minutes)
+        revealed = self.bars.iloc[: self.cursor + 1]
+        if cached and cached[1] == limit and cached[0] <= self.cursor:
+            previous, _, frame = cached
+            if previous == self.cursor:
+                return frame.copy()
+            start = frame.dt.iat[-1]
+            recent = revealed.iloc[revealed.dt.searchsorted(start) :]
+            if start < revealed.dt.iat[0]:
+                history = context.iloc[context.dt.searchsorted(start) :]
+                recent = pd.concat([history, recent], ignore_index=True)
+            additions = chart_bars(recent, minutes)
+            frame = pd.concat([frame.iloc[:-1], additions], ignore_index=True)
+        else:
+            # At most 'minutes' unique minute rows can fall in any intraday
+            # bucket. Include an extra bucket so the left edge cannot truncate.
+            depth = (limit + 1) * minutes
+            recent = revealed.tail(depth)
+            if len(recent) < depth and not context.empty:
+                recent = pd.concat([context.tail(depth - len(recent)), recent], ignore_index=True)
+            frame = chart_bars(recent, minutes)
+        frame = frame.tail(limit).reset_index(drop=True)
+        self._charts[minutes] = self.cursor, limit, frame
+        return frame.copy()
+
+    def _candle_ends(self, minutes: int) -> pd.Index:
+        if minutes not in self._ends:
+            groups = candle_groups(self.bars, minutes)
+            self._ends[minutes] = self.bars.index[groups.ne(groups.shift(-1))]
+        return self._ends[minutes]
+
     def advance_candles(self, minutes: int, count: int = 1):
         """Finish the current partial candle, or reveal the next whole candle.
 
         Only timestamps/contract IDs determine the endpoint. advance() still
         matches orders and checks margin for every intervening minute.
         """
-        groups = candle_groups(self.bars, minutes)
-        ends = self.bars.index[groups.ne(groups.shift(-1))].to_numpy()
-        for _ in range(count):
-            if self.finished:
-                break
-            target = ends[ends > self.cursor][0]
-            self.advance(int(target) - self.cursor)
+        if minutes == 1:
+            self.advance(count)
+            return
+        ends = self._candle_ends(minutes)
+        if self.finished or count < 1:
+            return
+        next_index = ends.searchsorted(self.cursor, side="right")
+        target = ends[min(next_index + count - 1, len(ends) - 1)]
+        self.advance(int(target) - self.cursor)
 
     def candle_complete(self, minutes: int) -> bool:
-        if self.finished:
-            return True
-        pair = self.bars.iloc[self.cursor:self.cursor + 2]
-        groups = candle_groups(pair, minutes)
-        return bool(groups.iloc[0] != groups.iloc[1])
+        return minutes == 1 or self.finished or self.cursor in self._candle_ends(minutes)
 
     def advance(self, steps: int = 1):
-        for _ in range(min(steps, len(self.bars) - self.cursor - 1)):
-            previous, upcoming = self.bar, self.bars.iloc[self.cursor + 1]
-            if str(previous.contract) != str(upcoming.contract):
+        # Scan the minute tape once. Avoid building multiple mixed-type pandas
+        # Series per minute, particularly when fast-forwarding entire days.
+        current_contract = str(self.bars.contract.iat[self.cursor])
+        pending = [o for o in self.orders if o["状态"] == "待成交"]
+        start = self.cursor + 1
+        for bar in self.bars.iloc[start : start + max(0, steps)].itertuples(index=False):
+            if current_contract != str(bar.contract):
                 self.flatten("主连合约/来源切换：按旧合约最后可见价格平仓")
                 self.cancel(reason="已撤：主连合约/来源切换")
-                self.events.append(
-                    f"{upcoming['dt']:%m-%d %H:%M} 合约/来源切换，旧持仓已平、委托已撤。"
-                )
+                current_contract = str(bar.contract)
+                pending.clear()
+                self.events.append(f"{bar.dt:%m-%d %H:%M} 合约/来源切换，旧持仓已平、委托已撤。")
             self.cursor += 1
-            bar = self.bar
-            for order in self.orders:
-                if order["状态"] != "待成交" or order["提交时间"] >= bar["dt"]:
+            for order in pending:
+                if order["状态"] != "待成交" or order["提交时间"] >= bar.dt:
                     continue
                 buy = order["方向"] == "买入"
                 limit = order["委托价"]
@@ -236,20 +331,19 @@ class ReplaySession:
                         "buy" if buy else "sell",
                         order["手数"],
                         price,
-                        bar,
+                        self.bar,
                         replace(self.spec, slippage_ticks=0),
                         "限价触及模拟成交",
                         offset=order.get("开平", "auto"),
                     )
-                    order.update(
-                        {"状态": "已成交", "成交时间": bar["dt"], "成交价": fills[0].price}
-                    )
+                    order.update({"状态": "已成交", "成交时间": bar.dt, "成交价": fills[0].price})
                 except ValueError as exc:
                     order["状态"] = f"废单：{exc}"
             if self.account.positions and self.account.available(float(bar.close), self.spec) < 0:
                 self.flatten("可用资金低于零：模拟强平")
                 self.cancel(reason="已撤：模拟强平")
-                self.events.append(f"{bar['dt']:%m-%d %H:%M} 可用资金不足，已模拟强平。")
-            self.record_equity()
+                pending.clear()
+                self.events.append(f"{bar.dt:%m-%d %H:%M} 可用资金不足，已模拟强平。")
+            self._record_mark(bar.dt, float(bar.close))
         if self.finished:
             self.cancel(reason="已撤：回放结束")
