@@ -76,7 +76,8 @@
   function renderSummary() {
     title.textContent = state.finished ? '本局复盘' : '账户与复盘';
     summary.replaceChildren(
-      metric('本局净盈亏', state.net_pnl, true), metric('持仓盈亏', state.pnl, true), metric('手续费', state.fees),
+      metric('本局净盈亏', state.net_pnl, true), metric('已实现盈亏', state.realized_pnl || 0, true),
+      metric('持仓盈亏', state.pnl, true), metric('手续费', state.fees),
       metric('总权益', state.equity), metric('可用资金', state.available), metric('占用保证金', state.margin)
     );
     const orders = tabButtons.orders;

@@ -9,7 +9,7 @@
 }
 *,*::before,*::after {box-sizing:border-box}
 [hidden] {display:none!important}
-body,html {margin:0; height:100%; width:100%; overscroll-behavior:none}
+body,html {margin:0; height:100%; width:100%; overflow:hidden; overscroll-behavior:none}
 h1,h2,p {margin:0}
 h1,h2 {font-size:17px; font-weight:650}
 button,input,select {font:inherit; color:inherit; line-height:1.25; padding:0; margin:0; min-width:0}
@@ -27,7 +27,7 @@ b {font-weight:600}
 .down {color:#008962!important}
 .icon {width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none}
 #app {
-  height:100%; min-height:450px; width:100%; background:#fff; user-select:none;
+  height:100%; min-height:0; width:100%; background:#fff; user-select:none; overflow:hidden;
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(110px,1fr) auto;
   grid-template-areas:"top" "summary" "market" "dock";
 }
@@ -68,11 +68,11 @@ b {font-weight:600}
 .subs {height:calc(var(--tap) - 2px); border-bottom:0}
 .subs button {font-size:13px}
 .subs .active {background:#fff1f1}
-.dock {grid-area:dock; min-width:0; padding:0 var(--pad) max(var(--gap),env(safe-area-inset-bottom,0px)); background:#fff}
+.dock {grid-area:dock; min-width:0; padding:0 var(--pad) max(var(--gap),env(safe-area-inset-bottom,0px)); background:#fff; overflow:hidden}
 .track {height:3px; margin:0 calc(-1 * var(--pad)); background:var(--line)}
-.track i {display:block; height:100%; background:var(--red)}
+.track i {display:block; height:100%; background:var(--red); transition:width .18s linear}
 .timeline,.positions {justify-content:space-between; white-space:nowrap}
-.timeline {height:26px; font-size:12px; color:var(--muted)}
+.timeline {height:26px; font-size:12px; color:var(--muted); gap:7px}
 #time {color:#4c596f}
 #status {margin-inline:auto 5px}
 #percent {margin-right:auto}
@@ -83,6 +83,8 @@ b {font-weight:600}
 #records {height:100%; color:#435576; font-size:13px}
 #records span {font-size:16px; color:var(--muted)}
 #holdings {color:#5d6a7f; font-size:12px}
+.miniPnl {font-size:12px; color:var(--muted)}
+.miniPnl b {font-size:13px}
 .ticket {gap:var(--gap); margin:2px 0 var(--gap); height:var(--tap)}
 .seg {background:#f1f3f7; border-radius:8px; height:38px; padding:3px}
 .seg button {height:100%; flex:1; border-radius:6px; color:#596579}
@@ -117,6 +119,8 @@ b {font-weight:600}
 .trades button[aria-busy=true],#next[aria-busy=true] {filter:brightness(.93)}
 #notice {position:fixed; z-index:10; left:50%; top:26%; max-width:92%; width:max-content; transform:translateX(-50%); color:#fff; line-height:1.5; padding:9px 15px; font-size:13px; border-radius:8px; background:#162336ee; pointer-events:none; box-shadow:0 3px 16px #18213226}
 #notice:empty,.error:empty {display:none}
+#notice[data-kind="success"] {background:#162336ee}
+#notice[data-kind="error"] {background:#c92835f2}
 .sheet {position:fixed; inset:auto 0 0; width:100%; max-width:490px; max-height:92vh; max-height:92dvh; margin:auto auto 0; border:0; padding:16px 16px max(18px,env(safe-area-inset-bottom,0px)); border-radius:18px 18px 0 0; color:var(--ink); background:white; overflow:auto; overscroll-behavior:contain}
 .sheet::backdrop {background:#101d3459}
 .sheetbar {justify-content:space-between; height:44px; margin:-8px 0 10px}
@@ -195,6 +199,27 @@ b {font-weight:600}
   .timeline {font-size:10.5px}
 }
 @media (max-width:350px) { #percent {display:none} #status {margin:auto} }
+@media (max-width:350px) {
+  .top {padding-inline:7px}
+  .top h1 {gap:4px; font-size:14px}
+  .top button {font-size:11px}
+  .top .icon {width:15px; height:15px}
+  .summary {padding-inline:8px}
+  #result {width:34%}
+  #netpnl {font-size:23px}
+  .periods {padding-inline:2px}
+  .periods button {font-size:13px}
+  .tools {padding-inline:1px}
+  .tools button {padding-inline:4px; font-size:12px}
+  .tools button:not([data-main]) {width:32px}
+  .subs {padding-inline:2px}
+  .subs button {font-size:12px}
+  .trades {gap:4px}
+  .trades button {height:50px; font-size:15px}
+  .trades small {font-size:10px}
+  .playback {gap:4px}
+  .playback button,.speed select {font-size:12px}
+}
 @media (max-height:700px) and (max-width:879px), (max-height:559px) {
   :root {--tap:34px; --gap:6px}
   .top {height:39px}
@@ -221,5 +246,5 @@ b {font-weight:600}
 @media (max-height:480px) {
   .summary {height:50px}
   #result span:last-child,.quoteMeta {display:none}
-  #app {min-height:425px}
+  #app {min-height:0}
 }

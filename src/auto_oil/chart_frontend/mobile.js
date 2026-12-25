@@ -25,6 +25,7 @@
     if (!text) return;
     const el = $('notice');
     el.textContent = text;
+    el.dataset.kind = /失败|无效|不足|错误|未执行|中断|无法/.test(text) ? 'error' : 'success';
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => { el.textContent = ''; }, 2400);
   }
@@ -38,6 +39,7 @@
   function updatePlay() {
     toggle($('play'), playing);
     $('playText').textContent = playing ? '暂停' : '播放';
+    if (state) refresh();
   }
   function schedule() {
     clearTimeout(timer);
@@ -100,6 +102,8 @@
   function displayStatus() {
     if (state.finished) return '本局结束';
     if (history) return '查看历史';
+    if (pending?.action === 'tick') return '推进中 · ' + $('speed').value + '×';
+    if (playing) return '播放中 · ' + $('speed').value + '×';
     if (state.complete) return '已收线';
     return '本根形成中';
   }
@@ -109,6 +113,8 @@
     $('play').disabled = locked || state.finished;
     $('app').setAttribute('aria-busy', String(!!pending));
     $('status').textContent = displayStatus();
+    $('app').dataset.playing = String(playing);
+    $('app').dataset.speed = $('speed').value;
     $('orderText').textContent = limit ? '限价 ' + price(limit) : '市价';
     $('order').classList.toggle('highlight', !!limit);
     $('pendingCount').textContent = state.pending_count;
@@ -156,12 +162,14 @@
       net.style.fontSize = Math.floor(size * net.clientWidth / net.scrollWidth) + 'px';
     }
     color('returns', state.returns, signed(state.returns, 2) + '%');
+    color('realized', state.realized_pnl || 0, money(state.realized_pnl || 0, true));
     for (const key of ['equity','available','margin','fees']) $(key).textContent = money(state[key]);
     $('contract').textContent = state.contract;
     const current = rows[rows.length - 1];
     color('price', state.price - (rows[rows.length - 2]?.c ?? current.o), price(state.price));
     $('holdings').textContent = '多 ' + state.long + ' 手  ·  空 ' + state.short + ' 手';
     color('pnl', state.pnl, signed(state.pnl, Number.isInteger(state.pnl) ? 0 : 2));
+    color('positionPnl', state.pnl, signed(state.pnl, Number.isInteger(state.pnl) ? 0 : 2));
     $('time').textContent = state.time;
     $('time').title = state.range + '（北京时间）';
     $('percent').textContent = (state.finished ? 100 : Math.floor(state.progress * 100)) + '%';

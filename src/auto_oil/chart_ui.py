@@ -62,6 +62,7 @@ def account_state(session, with_curve=False):
     short_qty = len(account.positions) - long_qty
     state = dict(
         net_pnl=round(equity - account.initial_cash, 2),
+        realized_pnl=round(account.realized_pnl, 2),
         cash=account.initial_cash,
         equity=round(equity, 2),
         fees=round(account.total_fees, 2),

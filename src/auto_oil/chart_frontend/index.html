@@ -50,7 +50,7 @@
   </section>
   <footer class="dock">
     <div class="track"><i id="progress"></i></div>
-    <div class="timeline"><time id="time">—</time><span id="status">载入中</span><span id="percent">0%</span><span>浮盈亏 <b id="pnl">0</b></span></div>
+    <div class="timeline"><time id="time">—</time><span id="status">载入中</span><span id="percent">0%</span><span>已实现 <b id="realized">0</b></span><span>浮盈 <b id="pnl">0</b></span></div>
     <div class="balance">
       <h2>模拟账户 <span id="contract"></span></h2>
       <div>总权益（元）<b id="equity"></b></div>
@@ -59,7 +59,7 @@
       <div>手续费<b id="fees"></b></div>
     </div>
     <div class="positions">
-      <span>最新 <b id="price">—</b></span><span id="holdings"></span>
+      <span>最新 <b id="price">—</b></span><span id="holdings"></span><span class="miniPnl">浮盈 <b id="positionPnl">0</b></span>
       <button id="records">账户记录 <span>›</span></button>
     </div>
     <div class="ticket">
@@ -77,7 +77,7 @@
     </div>
     <div class="playback">
       <button id="play"><svg viewBox="0 0 18 18"><path d="M4 2 16 9 4 16Z"/><path d="M4 2h4v14H4zm7 0h4v14h-4z"/></svg><span id="playText">播放</span></button>
-      <label class="speed"><select id="speed" aria-label="播放速度"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><i></i></label>
+      <label class="speed"><select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><i></i></label>
       <button id="next"><span id="nextText">下一根</span><svg class="icon" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></svg></button>
       <button id="forward" title="快进10根K线">快进10根</button>
     </div>
